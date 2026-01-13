@@ -25,7 +25,7 @@ Logger::Impl::Impl(const char* filepath, const int& line_id, const LOGLEVEL& lev
 
     if (savedErrno != 0) {
         //strerror_tl 是一个辅助函数，把错误号转成 "Connection refused" 这种文字
-        stream_ << "errno = " << savedErrno << strerror(savedErrno) << " ";
+        stream_ << "errno = " << savedErrno << "(" << strerror(savedErrno) << ")" << " ";
     }
 
     //写入日志级别

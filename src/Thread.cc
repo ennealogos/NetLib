@@ -39,6 +39,7 @@ void Thread::start()
     latch_.wait();
 }
 
+//等待子线程返回
 void Thread::join()
 {
     joined_ = true;
