@@ -3,3 +3,6 @@ target_link_libraries(testChannel netlib pthread)
 
 add_executable(testLogger testLogger.cc)
 target_link_libraries(testLogger netlib pthread)
+
+add_executable(testPoller testPoller.cc)
+target_link_libraries(testPoller netlib pthread)

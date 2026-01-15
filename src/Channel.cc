@@ -10,7 +10,8 @@ const int Channel::kNoneEvent = 0;
 
 //构造函数
 Channel::Channel(EventLoop* loop, int fd)
-: tied_(false)
+: loop_(loop)
+, tied_(false)
 , fd_(fd)
 , events_(0)
 , revents_(0)

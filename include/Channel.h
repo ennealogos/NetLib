@@ -64,10 +64,10 @@ private:
     bool tied_; //是否绑定过
 
     //需要封装socketfd ，在socket上感兴趣的事件，发生的事件（由poller设置），所属的EventLoop
+    EventLoop* loop_;
     int fd_;
     int events_; // 固定的位上表示不同的事件
     int revents_;
-    EventLoop* loop_;
     //在通过poller设置感兴趣的事件时，我们需要判断这个事件是应该EPOLL_CTL_ADD还是EPOLL_CTL_MOD
     /*  我们通过index_的值来判断，
         如果为-1则表示我们还未将这个socket加入epoll中，需要ADD，并将值设为1，

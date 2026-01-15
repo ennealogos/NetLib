@@ -5,7 +5,11 @@ set(SRC_LIST CountDownLatch.cc
              Logger.cc
              Thread.cc
              Timestamp.cc
-             Channel.cc)
+             Channel.cc
+             Poller.cc
+             newDefaultPoller.cc
+             EPollPoller.cc
+             EventLoop.cc)
 
 # 生成静态库
 add_library(netlib ${SRC_LIST})
