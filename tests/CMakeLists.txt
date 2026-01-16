@@ -6,3 +6,6 @@ target_link_libraries(testLogger netlib pthread)
 
 add_executable(testPoller testPoller.cc)
 target_link_libraries(testPoller netlib pthread)
+
+add_executable(testEventLoop testEventLoop.cc)
+target_link_libraries(testEventLoop netlib pthread)

@@ -18,25 +18,6 @@
 // 定义一个全局 Poller 指针，让 MockEventLoop 能找到它
 Poller* g_poller = nullptr;
 
-EventLoop::EventLoop() {}
-EventLoop::~EventLoop() {}
-
-// 当 Channel 调用 update() 时，会调这个函数
-void EventLoop::updateChannel(Channel* channel) {
-    std::cout << "[MockLoop] updateChannel fd=" << channel->fd() << std::endl;
-    if (g_poller) {
-        g_poller->updateChannel(channel);
-    }
-}
-
-// 当 Channel 调用 remove() 时，会调这个函数
-void EventLoop::removeChannel(Channel* channel) {
-    std::cout << "[MockLoop] removeChannel fd=" << channel->fd() << std::endl;
-    if (g_poller) {
-        g_poller->removeChannel(channel);
-    }
-}
-
 // ==========================================================
 // 测试逻辑
 // ==========================================================

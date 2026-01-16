@@ -18,12 +18,13 @@ int EventLoop::createEventfd() {
 
 EventLoop::EventLoop()
 : poller_(Poller::newDefaultPoller(this)) 
-, wakeupChannel_(new Channel(this, createEventfd()))
-, quited_(false)
+, eventfd_(createEventfd())
+, wakeupChannel_(new Channel(this, eventfd_))
+, quit_(false)
 , looping_(false)
 , tid_(CurrentThread::tid())
-, eventfd_(wakeupChannel_->fd())
-, timeoutMs_(10000000){
+, timeoutMs_(10000000)
+, callingPendingFunctors_(false){
     /*  如何从poll阻塞中唤醒：创建一个eventfd，封装在wakeupChannel_中，并注册到epoll
         当需要唤醒阻塞在poll的线程时，向这个eventfd中写入8字节的数据即可
 
@@ -42,6 +43,14 @@ EventLoop::EventLoop()
     wakeupChannel_->enableReading();
 }
 
+//析构函数
+//wakeupChannel不再关注事件发生，并从poller中移除
+EventLoop::~EventLoop() {
+    wakeupChannel_->disableAll();
+    wakeupChannel_->remove();
+    ::close(eventfd_);
+}
+
 void EventLoop::handleEventfdRead(Timestamp receiveTime) {
     uint64_t buf = 1;
     ssize_t num = ::read(eventfd_, &buf, sizeof(buf));
@@ -52,29 +61,31 @@ void EventLoop::handleEventfdRead(Timestamp receiveTime) {
 
 void EventLoop::loop() {
     looping_ = true;
-    quited_ = false;
-    //设置超时时间
+    quit_ = false;
+    
+    LOG_DEBUG << __FUNCTION__ << " started!";
 
-    while(!quited_) {
+    while(!quit_) {
         // 每一轮开始，清空活跃列表
-        activeChannel_.clear();
+        activeChannels_.clear();
         // 1. poll()监听channel事件,拿到发生事件的channel
-        Timestamp receiveTime =  poller_->poll(timeoutMs_, &activeChannel_);
+        Timestamp receiveTime =  poller_->poll(timeoutMs_, &activeChannels_);
         // 3. 处理发生的事件
         // 这里传入的receiveTime应该是调用handleEvent的时间还是poll返回的从epoll_wait中返回时记录的时间？
-        for (auto channel : activeChannel_) {
+        // 答：应该传入从poll返回的在调用epoll_wait时返回并记录的时间
+        for (auto channel : activeChannels_) {
             channel->handleEvent(receiveTime);
         }
         // dopendingFunctors要做什么？
         doPendingFunctors();
     }
     looping_ = false;
-    LOG_INFO << __FUNCTION__ << " loop ended";
+    LOG_DEBUG << __FUNCTION__ << " ended!";
 }
 
 //退出循环
 void EventLoop::quit() {
-    quited_ = true;
+    quit_ = true;
     if (!isInLoopThread()) {
         wakeUp();
     }
@@ -97,19 +108,47 @@ void EventLoop::wakeUp() {
     }
 }
 
-//通过回调函数分发要执行的任务
+//执行回调
+void EventLoop::runInLoop(Functor cb) {
+    //调用的线程是绑定的线程
+    if (isInLoopThread()) {
+        cb();
+    }
+    else {
+        //将回调函数放入待执行队列中
+        queueInLoop(std::move(cb));
+    }
+}
+
+//不在绑定的线程
+//将回调函数放入待执行队列
+void EventLoop::queueInLoop(Functor cb) {
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        pendingFunctors_.emplace_back(std::move(cb));
+    }//lock析构
+
+    //如果不在绑定的线程上，且有需要执行的回调函数，唤醒它
+    if (!isInLoopThread() || callingPendingFunctors_) {
+        wakeUp();
+    }
+}
+
+//
 void EventLoop::doPendingFunctors() {
-    looping_ = true; //这里是为什么？
+    callingPendingFunctors_ = true; //这里是为什么？
     std::vector<Functor> functors;
     {//为何要新开一个作用域？
-        //加锁 又是为何？
+        //加锁 又是为何？答：为了让释放锁
         std::unique_lock<std::mutex> lock(mutex_);
         functors.swap(pendingFunctors_);
-    }
-    //执行functor
+    }//lock在此处析构，锁可被他人竞争,否则其他线程会在执行cb期间一直被阻塞
+
+    //执行functor 这里难道切换线程了吗？怎么实现的分发任务？
     for (auto functor : functors) {
         functor();
     }
+    callingPendingFunctors_ = false;
 }
 
 //更新Channel

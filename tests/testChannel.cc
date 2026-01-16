@@ -10,18 +10,6 @@
 // 我们在这里手动实现 EventLoop 被 Channel 调用的方法。
 // ==========================================================
 
-EventLoop::EventLoop() {}
-EventLoop::~EventLoop() {}
-
-void EventLoop::updateChannel(Channel* channel) {
-    std::cout << "[MockEventLoop] updateChannel called. fd=" << channel->fd() 
-              << " events=" << channel->events() << " index=" << channel->index() << std::endl;
-}
-
-void EventLoop::removeChannel(Channel* channel) {
-    std::cout << "[MockEventLoop] removeChannel called. fd=" << channel->fd() << std::endl;
-}
-
 // ==========================================================
 // 测试逻辑
 // ==========================================================
