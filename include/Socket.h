@@ -13,6 +13,7 @@ public:
     void bindAddress(const InetAddress& localAddr);
     void listen();
     int accept(InetAddress* peerAddr);
+    int fd() const { return socketfd_; }
 
     //半关闭状态，只能读不能写
     void shutdownWrite();

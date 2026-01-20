@@ -11,7 +11,9 @@ set(SRC_LIST CountDownLatch.cc
              EPollPoller.cc
              EventLoop.cc
              InetAddress.cc
-             Socket.cc)
+             Socket.cc
+             Acceptor.cc
+             Buffer.cc)
 
 # 生成静态库
 add_library(netlib ${SRC_LIST})

@@ -22,14 +22,15 @@ void Socket::listen() {
         LOG_FATAL << "listen socketfd: " << socketfd_ << "failed!";
     } 
 }
-                                                                                                                                                                                                                                                                                                  
+
+//接收新连接，新连接的socket文件描述符通过返回值返回，对端的ip地址和端口存储在peerAddr
 int Socket::accept(InetAddress* peerAddr) {
     sockaddr_in addr;
     socklen_t len = sizeof(addr);
     ::bzero(&addr, len);
     int connfd = ::accept4(socketfd_, (sockaddr*)&addr, &len, SOCK_NONBLOCK | SOCK_CLOEXEC);
     if (connfd > 0) {
-        peerAddr->setSockAddr(addr);
+        peerAddr->setSockAddr(addr);//将accept4返回对端ip和端口号存放在peerAddr
     }
     return connfd;
 }

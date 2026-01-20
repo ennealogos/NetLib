@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-InetAddress::InetAddress(uint16_t port = 0, std::string ip = "127.0.0.1") {
+InetAddress::InetAddress(uint16_t port, std::string ip) {
 
     ::bzero(&addr_, sizeof(addr_));
     //设置协议族
