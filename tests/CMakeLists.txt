@@ -12,3 +12,6 @@ target_link_libraries(testEventLoop netlib pthread)
 
 add_executable(testBuffer testBuffer.cc)
 target_link_libraries(testBuffer netlib pthread)
+
+add_executable(testTcpConnection testTcpConnection.cc)
+target_link_libraries(testTcpConnection netlib pthread)

@@ -13,7 +13,10 @@ set(SRC_LIST CountDownLatch.cc
              InetAddress.cc
              Socket.cc
              Acceptor.cc
-             Buffer.cc)
+             Buffer.cc
+             EventLoopThread.cc
+             EventLoopThreadPool.cc
+             TcpConnection.cc)
 
 # 生成静态库
 add_library(netlib ${SRC_LIST})

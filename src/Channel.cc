@@ -26,7 +26,7 @@ void Channel::remove() {
 }
 
 //设置回调对象保护
-void Channel::tie(std::shared_ptr<void>& owner) {
+void Channel::tie(const std::shared_ptr<void>& owner) {
     tie_ = owner;
     tied_ = true;
 }

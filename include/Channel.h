@@ -19,7 +19,7 @@ public:
     void remove();
 
     //设置回调对象保护
-    void tie(std::shared_ptr<void>&);
+    void tie(const std::shared_ptr<void>&);
 
     //事件处理函数
     void handleEvent(Timestamp receiveTime);
@@ -42,7 +42,11 @@ public:
     int events() const { return events_; }
     //设置返回事件
     void set_revents(int revents) { revents_ = revents; }
+
+    //返回fd当前的事件状态
     bool isNoneEvents() { return events_ == kNoneEvent; } //感兴趣的事件是否为空
+    bool isWriting() { return events_ & kWriteEvent; } //是否在监听写事件
+    bool isReading() { return events_ & kReadEvent; } //是否在监听读事件
 
     // index_操作
     const int& index() { return index_; }

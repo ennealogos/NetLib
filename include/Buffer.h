@@ -20,6 +20,7 @@ public:
 
     //返回缓冲区中可读的数据起始地址
     const char* peek() const { return begin() + readerIndex_; }
+    //移动读指针
     void retrieve(size_t len) {
         if (len < readableBytes()) {
             //部分读取
