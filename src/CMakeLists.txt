@@ -16,7 +16,8 @@ set(SRC_LIST CountDownLatch.cc
              Buffer.cc
              EventLoopThread.cc
              EventLoopThreadPool.cc
-             TcpConnection.cc)
+             TcpConnection.cc
+             TcpServer.cc)
 
 # 生成静态库
 add_library(netlib ${SRC_LIST})
