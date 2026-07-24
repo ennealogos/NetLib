@@ -1,7 +1,15 @@
 #include "Channel.h"
 #include "EventLoop.h"
 #include "Logger.h"
-#include <sys/epoll.h>
+
+// 在非 Linux 平台（如 macOS）上定义与 epoll 兼容的事件常量
+#ifndef EPOLLIN
+#define EPOLLIN  0x001
+#define EPOLLPRI 0x002
+#define EPOLLOUT 0x004
+#define EPOLLHUP 0x010
+#define EPOLLERR 0x008
+#endif
 
 //全局变量
 const int Channel::kReadEvent = EPOLLIN | EPOLLPRI; //EPOLLPRI表示有带外数据到达，也要视为可读事件

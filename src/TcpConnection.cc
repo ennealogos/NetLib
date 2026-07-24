@@ -5,6 +5,7 @@
 #include "EventLoop.h"
 
 #include <unistd.h>
+#include <cstring>
 
 TcpConnection::TcpConnection(EventLoop* loop, 
                     const std::string& name, 
@@ -40,13 +41,19 @@ TcpConnection::~TcpConnection() {
 //开放给用户的接口
 void TcpConnection::send(const std::string& buf) {
     if (state_ == kConnected) {
-        //单Reactor的情况，用户调用conn->send，正确的线程就是当前线程
         if (loop_->isInLoopThread()) {
             sendInLoop(buf.c_str(), buf.size());
         }
         else {
             loop_->runInLoop(std::bind(&TcpConnection::sendInLoop, this, buf.c_str(), buf.size()));
         }
+    }
+}
+
+void TcpConnection::send(Buffer* buf) {
+    if (state_ == kConnected) {
+        std::string data = buf->retrieveAllAsString();
+        send(data);
     }
 }
 

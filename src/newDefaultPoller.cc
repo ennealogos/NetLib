@@ -1,12 +1,17 @@
 #include "Poller.h"
 #include "EpollPoller.h"
+#include "PollPoller.h"
 
 Poller* Poller::newDefaultPoller(EventLoop* loop) {
+#ifdef __linux__
     if (::getenv("MUDUO_USE_POLL")) {
-        //如果环境变量设置了MUDUO_USE_POLL，则使用poll，此处未实现
-        return nullptr;
+        return new PollPoller(loop);
     }
     else {
         return new EPollPoller(loop);
     }
+#else
+    // macOS: 不支持 epoll，使用 poll
+    return new PollPoller(loop);
+#endif
 }

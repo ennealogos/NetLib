@@ -2,6 +2,7 @@
 #include <vector>
 #include <stddef.h>
 #include <string>
+#include <cstring>
 
 
 class Buffer {
@@ -62,8 +63,25 @@ public:
         writerIndex_ += len;
     }
 
+    void append(const std::string& str) {
+        append(str.data(), str.size());
+    }
+
     ssize_t readFd(int fd, int* saveErrno); //从fd上读取数据
     ssize_t writeFd(int fd, int* saveErrno); //通过fd发送数据
+
+    // 查找 \r\n，返回指向 \r 的指针，未找到返回 nullptr
+    const char* findCRLF() const {
+        const char* crlf = std::strstr(peek(), "\r\n");
+        return crlf;
+    }
+
+    // 将读指针移动到指定位置
+    void retrieveUntil(const char* end) {
+        if (end >= peek() && end <= beginWrite()) {
+            retrieve(end - peek());
+        }
+    }
 
 private:
     char* begin() { return &*buffer_.begin(); }

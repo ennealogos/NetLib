@@ -7,6 +7,8 @@
 #include <errno.h>
 #include <cstring>
 
+#ifdef __linux__
+
 const int kNew = -1; //socket还未加入epoll
 const int kAdded = 1; //已经加入，epoll_ctl只能MOD
 const int kDeleted = 2; //已经删除
@@ -133,3 +135,5 @@ void EPollPoller::removeChannel(Channel* channel) {
     }
     channel->setIndex(kNew);
 }
+
+#endif // __linux__

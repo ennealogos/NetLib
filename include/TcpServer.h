@@ -29,6 +29,10 @@ public:
               Option option = kNoReusePort);
     ~TcpServer();
 
+    const std::string& name() const { return name_; }
+    const std::string& ipPort() const { return ipPort_; }
+    EventLoop* getLoop() const { return baseLoop_; }
+
     //设置子线程数量
     void setThreadNum(int num);
 

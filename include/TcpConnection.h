@@ -8,6 +8,7 @@
 
 #include <string>
 #include <atomic>
+#include <any>
 
 class Socket;
 class Channel;
@@ -31,9 +32,11 @@ public:
     const InetAddress& peerAddress() { return peerAddr_; }
 
     //连接是否已建立
-    bool connected() { return state_ == kConnected; }
+    bool connected() const { return state_ == kConnected; }
+    bool disconnected() const { return state_ == kDisconnected; }
     //发送数据
     void send(const std::string& buf);
+    void send(Buffer* buf);
     //关闭连接
     void shutdown();
     //连接建立
@@ -50,6 +53,11 @@ public:
         highWaterMark_ = highWaterMark;
     }
     void setColseCallback(const CloseCallback& cb) { closeCallback_ = cb; }
+
+    // 上下文支持（用于 httpserver 的 HttpContext 等）
+    void setContext(const std::any& context) { context_ = context; }
+    const std::any& getContext() const { return context_; }
+    std::any* getMutableContext() { return &context_; }
 
 private:
     enum StateE {

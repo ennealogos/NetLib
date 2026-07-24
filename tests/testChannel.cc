@@ -1,5 +1,8 @@
 #include <iostream>
-#include <sys/epoll.h> // 为了使用 EPOLLIN 等宏
+#ifndef EPOLLIN
+#define EPOLLIN  0x001
+#define EPOLLOUT 0x004
+#endif
 #include "Channel.h"
 #include "EventLoop.h"
 #include "Logger.h"

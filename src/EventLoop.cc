@@ -5,21 +5,45 @@
 #include "Timestamp.h"
 #include "CurrentThread.h"
 
+#ifdef __linux__
 #include <sys/eventfd.h>
+#else
+#include <fcntl.h>
+#endif
 #include <unistd.h>
 
+#ifdef __linux__
 int EventLoop::createEventfd() {
-        int eventfd = ::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
-        if ( eventfd == -1) {
-            LOG_FATAL << "create eventfd failed!";
-        }
-    return eventfd;
+    int evtfd = ::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    if (evtfd == -1) {
+        LOG_FATAL << "create eventfd failed!";
+    }
+    return evtfd;
 }
+#else
+int EventLoop::createWakeupPipe() {
+    int pipefd[2];
+    if (::pipe(pipefd) == -1) {
+        LOG_FATAL << "create wakeup pipe failed!";
+    }
+    // 设置非阻塞
+    int flags = ::fcntl(pipefd[0], F_GETFL, 0);
+    ::fcntl(pipefd[0], F_SETFL, flags | O_NONBLOCK);
+    flags = ::fcntl(pipefd[1], F_GETFL, 0);
+    ::fcntl(pipefd[1], F_SETFL, flags | O_NONBLOCK);
+    wakeupWriteFd_ = pipefd[1];
+    return pipefd[0];  // 返回读端作为 wakeupFd_
+}
+#endif
 
 EventLoop::EventLoop()
 : poller_(Poller::newDefaultPoller(this)) 
-, eventfd_(createEventfd())
-, wakeupChannel_(new Channel(this, eventfd_))
+#ifdef __linux__
+, wakeupFd_(createEventfd())
+#else
+, wakeupFd_(createWakeupPipe())
+#endif
+, wakeupChannel_(new Channel(this, wakeupFd_))
 , quit_(false)
 , looping_(false)
 , tid_(CurrentThread::tid())
@@ -38,7 +62,7 @@ EventLoop::EventLoop()
         因此传入的函数应该只有一个Timestamp类型的参数，但实际上，handleEventfdRead函数为成员函数，
         其签名在编译器视角为：void EventLoop::handleEventfdRead(EventLoop*, Timestamp)，有两个参数
     */
-    wakeupChannel_->setReadCallback([this](Timestamp receiveTime){ this->handleEventfdRead(receiveTime); }); 
+    wakeupChannel_->setReadCallback([this](Timestamp receiveTime){ this->handleWakeupRead(receiveTime); }); 
     poller_->updateChannel(wakeupChannel_.get());
     wakeupChannel_->enableReading();
 }
@@ -48,13 +72,18 @@ EventLoop::EventLoop()
 EventLoop::~EventLoop() {
     wakeupChannel_->disableAll();
     wakeupChannel_->remove();
-    ::close(eventfd_);
+    ::close(wakeupFd_);
+#ifdef __linux__
+    // eventfd: wakeupFd_ 即读写端
+#else
+    ::close(wakeupWriteFd_);
+#endif
 }
 
-void EventLoop::handleEventfdRead(Timestamp receiveTime) {
+void EventLoop::handleWakeupRead(Timestamp receiveTime) {
     uint64_t buf = 1;
-    ssize_t num = ::read(eventfd_, &buf, sizeof(buf));
-    if ( num != sizeof(buf)) {
+    ssize_t num = ::read(wakeupFd_, &buf, sizeof(buf));
+    if (num != sizeof(buf)) {
         LOG_ERROR << __FUNCTION__ << " read " << num << " bytes instead of 8.";
     }
 }
@@ -96,15 +125,17 @@ bool EventLoop::isInLoopThread() const {
     return CurrentThread::tid() == tid_;
 }
 
-//唤醒正在睡眠的EventrLoop绑定的线程
-//通过向eventfd中写入固定数据来实现（eventfd被EventLoop中的poller监听中，发生事件会从poll()中返回）
+//唤醒正在睡眠的EventLoop绑定的线程
+//通过向wakeupFd_中写入固定数据来实现
 void EventLoop::wakeUp() {
-    //此时EventLoop绑定的线程应该正被阻塞
-    //如何唤醒它？主动向eventfd中写入数据
     uint64_t buf = 1;
-    ssize_t num = ::write(eventfd_, &buf, sizeof(buf));
+#ifdef __linux__
+    ssize_t num = ::write(wakeupFd_, &buf, sizeof(buf));
+#else
+    ssize_t num = ::write(wakeupWriteFd_, &buf, sizeof(buf));
+#endif
     if (num != sizeof(buf)) {
-        LOG_ERROR << __FUNCTION__ << " write" << num << " bytes instead of 8.";
+        LOG_ERROR << __FUNCTION__ << " write " << num << " bytes instead of 8.";
     }
 }
 

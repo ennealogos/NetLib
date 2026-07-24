@@ -46,14 +46,23 @@ using Functor = std::function<void()>;
     bool isInLoopThread() const; // 当前线程是否为Loop所在的进程
 
 private:
+#ifdef __linux__
     int createEventfd();
-    void handleEventfdRead(Timestamp);
+#else
+    int createWakeupPipe();
+#endif
+    void handleWakeupRead(Timestamp);
     void doPendingFunctors();
 
     using ChannelList = std::vector<Channel*>; 
     ChannelList activeChannels_;
     std::unique_ptr<Poller> poller_;
-    const int eventfd_; //封装在wakeUpdaChannel中的fd，这里方便其余函数使用
+    int wakeupFd_;         // 唤醒 fd（Linux: eventfd, macOS: pipe[0]）
+#ifdef __linux__
+    // Linux 上 eventfd 的读写是同一个 fd
+#else
+    int wakeupWriteFd_;    // macOS 上 pipe 的写端，用于 wakeUp() 写入
+#endif
     std::unique_ptr<Channel> wakeupChannel_;
     std::atomic<bool> quit_;
     std::atomic<bool> looping_;

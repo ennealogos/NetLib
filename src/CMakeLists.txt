@@ -9,6 +9,7 @@ set(SRC_LIST CountDownLatch.cc
              Poller.cc
              newDefaultPoller.cc
              EPollPoller.cc
+             PollPoller.cc
              EventLoop.cc
              InetAddress.cc
              Socket.cc
