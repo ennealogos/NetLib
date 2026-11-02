@@ -10,7 +10,7 @@
 - **应用层 Buffer**：readv 优化、自动扩容、内部整理
 - **优雅关闭**：半关闭（shutdownWrite）策略
 - **水位回调**：发送缓冲区超过高水位时触发降速回调
-- **异步日志**：双缓冲 + 后台线程，不阻塞主循环
+- **同步日志**：流式接口 + 级别过滤（setLogLevel），实现简单实时可见
 - **RAII 管理**：Socket fd、EventLoop 资源的自动管理
 
 ## 项目结构
@@ -33,7 +33,7 @@ NetLib/
 │   ├── EventLoopThreadPool.h  # 工作线程池
 │   ├── Thread.h               # 底层线程封装
 │   ├── CountDownLatch.h       # 线程同步原语
-│   ├── Logger.h               # 异步日志系统
+│   ├── Logger.h               # 同步日志（流式 + 级别过滤）
 │   ├── Timestamp.h            # 高精度时间戳
 │   ├── Callbacks.h            # 回调类型定义
 │   ├── CurrentThread.h        # 当前线程信息

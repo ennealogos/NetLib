@@ -25,14 +25,14 @@ public:
 private:
     void handleRead();
 
-    EventLoop* loop_; //所有者EventLoop
-    Socket acceptSocket_; //专用于接收新连接的socket
-    Channel acceptChannel_; //专门监听是否有新连接的Channel
+    EventLoop* loop_; // 主线程EventLoop
+    Socket acceptSocket_; // 监听socket
+    Channel acceptChannel_; // 监听socket对应的Channel
     newConnectionCallback newConnectionCallback_; //处理建立好的新连接的回调
     bool listening_; //是否在监听防止重复启动监听
 
-    //当打开的文件描述符达到最大值后，新连接来时，accept虽然失败，但是事件仍在内核队列中，
-    //在LT模式下epoll会一直触发通知，陷入死循环，通过idFd_先打开一个空文件，占有一个描述符
-    //当错误出现时，可以通过该描述符取出队列中的连接
+    // 当打开的文件描述符达到最大值后，新连接来时，accept虽然失败，但是事件仍在内核队列中，
+    // 在LT模式下epoll会一直触发通知，陷入死循环，通过idFd_先打开一个空文件，占有一个描述符
+    // 当错误出现时，可以通过该描述符取出队列中的连接
     int idleFd_;
 };

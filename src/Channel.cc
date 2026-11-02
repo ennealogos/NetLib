@@ -2,14 +2,11 @@
 #include "EventLoop.h"
 #include "Logger.h"
 
-// 在非 Linux 平台（如 macOS）上定义与 epoll 兼容的事件常量
-#ifndef EPOLLIN
 #define EPOLLIN  0x001
 #define EPOLLPRI 0x002
 #define EPOLLOUT 0x004
 #define EPOLLHUP 0x010
 #define EPOLLERR 0x008
-#endif
 
 //全局变量
 const int Channel::kReadEvent = EPOLLIN | EPOLLPRI; //EPOLLPRI表示有带外数据到达，也要视为可读事件
@@ -43,7 +40,8 @@ void Channel::tie(const std::shared_ptr<void>& owner) {
 void Channel::handleEvent(Timestamp receiveTime) {
     //如果绑定了owner
     if (tied_) {
-        //尝试获取tie_指向的owner的shared_ptr，延长其声明周期，至少保证在回调执行期间owner不被析构
+        // lock() 方法检查 weak_ptr 指向的对象是否还存在，如果存在返回 该对象的 shared_ptr
+        // 通过尝试获取tie_指向的owner的shared_ptr，延长其声明周期，至少保证在回调执行期间owner不被析构
         std::shared_ptr<void> guard = tie_.lock();
         //如果成功获取就执行回调
         if (guard) {

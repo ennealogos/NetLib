@@ -14,6 +14,7 @@ class Socket;
 class Channel;
 class EventLoop;
 
+
 //继承了std::enable_shared_from_this<TcpConnection>后
 //可以通过方法shared_from_this()创建一个指向自身的share_ptr用以延长生命周期
 class TcpConnection: noncopyable, public std::enable_shared_from_this<TcpConnection> {
@@ -36,9 +37,12 @@ public:
     bool disconnected() const { return state_ == kDisconnected; }
     //发送数据
     void send(const std::string& buf);
+    void send(const void* data, size_t len);
     void send(Buffer* buf);
     //关闭连接
     void shutdown();
+    // 主动调用 handleClose，强制关闭连接
+    void forceClose();
     //连接建立
     void connectionEstablished();
     //连接销毁
@@ -88,12 +92,12 @@ private:
     std::unique_ptr<Socket> socket_;
     std::unique_ptr<Channel> channel_;
 
-    const InetAddress localAddr_; //本地ip和端口
-    const InetAddress peerAddr_;  //对端IP和端口
+    const InetAddress localAddr_; // 本地ip和端口
+    const InetAddress peerAddr_;  // 对端IP和端口
 
     //回调函数
     //用户注册到TcpServer，TcpServer传递给TcpConnection，TcpConnection再传递给Channel
-    ConnectionCallback connectionCallback_; //有新连接的回调
+    ConnectionCallback connectionCallback_; //有新连接的回调 同时通过该函数向上通知应用层连接关闭
     MessageCallback messageCallback_;   //有读写消息时的回调
     WriteCompleteCallback writeCompleteCallback_;   //消息发送完成后的回调函数
     HighWaterMarkCallback highWaterMarkCallback_;   //发送缓冲区堆积太满时调，流控用
@@ -103,4 +107,7 @@ private:
     //数据缓冲区
     Buffer inputBuffer_; //接收数据的缓冲区
     Buffer outputBuffer_; //发送数据的缓冲区，用户send向这个缓冲区写
+
+    // 通用上下文（供上层 httpserver 存储 HttpContext）
+    std::any context_;
 };

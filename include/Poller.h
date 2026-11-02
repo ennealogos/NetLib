@@ -26,7 +26,7 @@ public:
     //判断Channel是否已经加入epoll中
     bool hasChannel(Channel*) const;
 
-    //提供给EventLoop获取默认IO复用的具体实现
+    //提供给EventLoop获取默认IO多路复用的具体实现
     static Poller* newDefaultPoller(EventLoop*);
 
 protected:

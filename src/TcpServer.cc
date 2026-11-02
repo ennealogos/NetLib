@@ -46,6 +46,7 @@ void TcpServer::start() {
     }
 }
 
+// 传递给Accepter 调用
 void TcpServer::newConnection(int socketfd, const InetAddress& peerAddr) {
     //选择一个EventLoop管理该连接对应的channel
     EventLoop* subLoop = threadPool_->getNextLoop();
@@ -69,6 +70,7 @@ void TcpServer::newConnection(int socketfd, const InetAddress& peerAddr) {
 
     //将建立起的连接封装在TcpConnection中
     InetAddress localAddrInet(localAddr);
+    // Socket 和 Channel 由TcpConnection 构造函数创建
     TcpConnectionPtr conn (new TcpConnection(subLoop, connName, socketfd, localAddrInet, peerAddr));
     //记录到server资源管理器中
     connections_[connName] = conn;

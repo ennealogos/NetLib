@@ -34,8 +34,8 @@ Acceptor::Acceptor(EventLoop* loop, const InetAddress& addr, bool reusePort)
 }
 
 Acceptor::~Acceptor() {
-    acceptChannel_.disableAll();
-    acceptChannel_.remove();
+    acceptChannel_.disableAll(); // 屏蔽所有监听事件
+    acceptChannel_.remove(); // 从 epoll 中移除监听socket
 }
 
 void Acceptor::listen() {
@@ -49,7 +49,7 @@ void Acceptor::handleRead() {
     int connfd = acceptSocket_.accept(&peerAddr);
     if (connfd > 0) {
         if (newConnectionCallback_) {
-            newConnectionCallback_(connfd, peerAddr);
+            newConnectionCallback_(connfd, peerAddr); // TcpServer 的 newConnectionCallback()
         }
         else {
             ::close(connfd);

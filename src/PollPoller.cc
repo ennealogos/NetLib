@@ -5,15 +5,11 @@
 #include <errno.h>
 #include <cstring>
 
-// 在非 Linux 平台上，定义与 epoll 兼容的事件常量
-// 这些值只需要在 Poller 内部唯一，EPollPoller（仅 Linux）会使用真正的 epoll 宏
-#ifndef EPOLLIN
 #define EPOLLIN  0x001
 #define EPOLLPRI 0x002
 #define EPOLLOUT 0x004
 #define EPOLLHUP 0x010
 #define EPOLLERR 0x008
-#endif
 
 PollPoller::PollPoller(EventLoop* loop)
     : Poller(loop)
@@ -21,6 +17,15 @@ PollPoller::PollPoller(EventLoop* loop)
 }
 
 PollPoller::~PollPoller() = default;
+
+/*
+struct pollfd
+{
+    int fd; // File descriptor to poll.  
+    short int events;   // Types of events poller cares about.  
+    short int revents;  // Types of events that actually occurred.  
+};
+*/
 
 Timestamp PollPoller::poll(int timeoutMs, ChannelList* activeChannels)
 {
@@ -47,14 +52,14 @@ Timestamp PollPoller::poll(int timeoutMs, ChannelList* activeChannels)
 void PollPoller::fillActiveChannels(int numEvents, ChannelList* activeChannels)
 {
     for (auto& pfd : pollfds_) {
-        if (pfd.revents > 0) {
+        if (pfd.revents > 0) { // 如果这个 socket 上有事件发生
             // 通过 fd 查找对应的 Channel
-            auto it = channels_.find(pfd.fd);
+            auto it = channels_.find(pfd.fd); // 拿到 socket 对应的 Channel 对象
             if (it != channels_.end()) {
                 Channel* channel = it->second;
-                channel->set_revents(fromPollRevents(pfd.revents));
-                activeChannels->push_back(channel);
-                if (--numEvents <= 0) break;
+                channel->set_revents(fromPollRevents(pfd.revents)); // 设置 Channel 的 revnets
+                activeChannels->push_back(channel); // 将其加入活跃 Channel 列表
+                if (--numEvents <= 0) break; // 提前退出优化，全部找到了，直接退出
             }
         }
     }
@@ -62,7 +67,7 @@ void PollPoller::fillActiveChannels(int numEvents, ChannelList* activeChannels)
 
 void PollPoller::updateChannel(Channel* channel)
 {
-    const int idx = channel->index();
+    const int idx = channel->index(); // Channel 在 poll 中的状态
     int fd = channel->fd();
 
     if (idx < 0) {
@@ -72,7 +77,7 @@ void PollPoller::updateChannel(Channel* channel)
         pfd.events = toPollEvents(channel->events());
         pfd.revents = 0;
         pollfds_.push_back(pfd);
-        channel->set_index(static_cast<int>(pollfds_.size()) - 1);
+        channel->setIndex(static_cast<int>(pollfds_.size()) - 1);
     }
     else {
         // 已存在的 Channel：更新事件
@@ -85,6 +90,7 @@ void PollPoller::updateChannel(Channel* channel)
 
 void PollPoller::removeChannel(Channel* channel)
 {
+    // 在 PollPoller 中，Channel 的 index 是这个Channel 在 pollfds_ 的下标
     int idx = channel->index();
     if (idx < 0 || static_cast<size_t>(idx) >= pollfds_.size()) return;
 
@@ -96,11 +102,11 @@ void PollPoller::removeChannel(Channel* channel)
         // 更新被移动 Channel 的 index
         auto it = channels_.find(lastFd);
         if (it != channels_.end()) {
-            it->second->set_index(idx);
+            it->second->setIndex(idx);
         }
     }
     pollfds_.pop_back();
-    channel->set_index(-1);
+    channel->setIndex(-1);
 }
 
 short PollPoller::toPollEvents(int channelEvents)

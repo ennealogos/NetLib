@@ -1,88 +1,8 @@
-# 02 — Poller 与 Channel
+# 已合并 → 01-eventloop.md
 
-## 概述
+Poller（epoll/poll I/O 多路复用）和 Channel（fd + events + callbacks）已合并到 **[事件驱动核心](01-eventloop.md)** 文档中。
 
-`Poller` 和 `Channel` 是 NetLib 事件驱动模型的**核心 I/O 组件**：
-
-- **Poller**：I/O 多路复用的抽象接口，封装了 `epoll`（Linux）和 `poll`（跨平台）
-- **Channel**：文件描述符 + 事件 + 回调的封装，是 fd 和 EventLoop 之间的桥梁
-
-## Poller 继承体系
-
-```
-Poller (抽象基类)
-├── EPollPoller (Linux epoll)
-└── PollPoller  (跨平台 poll)
-```
-
-### Poller 基类
-
-```cpp
-class Poller : noncopyable {
-public:
-    using ChannelList = std::vector<Channel*>;
-
-    virtual Timestamp poll(int timeoutMs, ChannelList* activeChannels) = 0;
-    virtual void updateChannel(Channel*) = 0;
-    virtual void removeChannel(Channel*) = 0;
-
-    bool hasChannel(Channel*) const;
-    static Poller* newDefaultPoller(EventLoop*);
-
-protected:
-    using ChannelMap = std::map<int, Channel*>;  // fd → Channel
-    ChannelMap channels_;
-    EventLoop* ownerLoop_;
-};
-```
-
-**核心接口**：
-- `poll()`：阻塞等待 I/O 事件，返回活跃 Channel 列表
-- `updateChannel()`：添加或修改 fd 的监听事件
-- `removeChannel()`：停止监听 fd
-
-### 工厂方法
-
-```cpp
-Poller* Poller::newDefaultPoller(EventLoop* loop) {
-#ifdef __linux__
-    if (::getenv("MUDUO_USE_POLL"))
-        return new PollPoller(loop);    // 环境变量强制使用 poll
-    else
-        return new EPollPoller(loop);   // 默认使用 epoll
-#else
-    return new PollPoller(loop);        // 非 Linux 使用 poll
-#endif
-}
-```
-
-**平台选择逻辑**：
-- Linux → `EPollPoller`（epoll 性能更好）
-- 非 Linux → `PollPoller`（poll 是 POSIX 标准）
-- 可通过环境变量 `MUDUO_USE_POLL` 强制使用 poll（调试/对比）
-
----
-
-## EPollPoller（Linux epoll）
-
-### 核心实现
-
-```cpp
-class EPollPoller : public Poller {
-    int epollfd_;                              // epoll 实例 fd
-    std::vector<struct epoll_event> events_;    // epoll_wait 返回事件数组
-
-    // Channel 在 epoll 中的索引状态
-    static const int kNew     = -1;  // 从未添加
-    static const int kAdded   =  1;  // 已在 epoll 中
-    static const int kDeleted =  2;  // 已删除
-};
-```
-
-### poll() 实现
-
-```cpp
-Timestamp EPollPoller::poll(int timeoutMs, ChannelList* activeChannels) {
+EventLoop、Poller、Channel 三者构成了 NetLib 的 Reactor 心脏，在同一文档中阅读它们的协作关系更为完整。
     int numEvents = ::epoll_wait(epollfd_, &*events_.begin(),
                                   events_.size(), timeoutMs);
     int savedErrno = errno;
@@ -150,7 +70,7 @@ kNew (-1)  ──ADD──►  kAdded (1)  ──DEL──►  kDeleted (2)
 
 ---
 
-## PollPoller（跨平台 poll）
+## PollPoller（poll）
 
 ### 核心实现
 

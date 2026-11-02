@@ -5,13 +5,18 @@
 #include <string>
 #include <sstream>
 
-//日志级别
+//日志级别（按优先级排列：DEBUG 最详细 → FATAL 最严重）
 enum LOGLEVEL {
-    INFO,  // 基本信息
-    ERROR, // 错误信息
-    FATAL, //core dump
-    DEBUG, //调试信息
+    DEBUG,  // 调试信息
+    INFO,   // 基本信息
+    WARN,   // 警告信息
+    ERROR,  // 错误信息
+    FATAL,  // core dump
 };
+
+// 全局日志级别（muduo 风格：只输出 >= 该级别的日志）
+extern LOGLEVEL g_logLevel;
+void setLogLevel(LOGLEVEL level);
 
 //日志类，日志直接输出到标准输出上
 class Logger : noncopyable {
@@ -46,6 +51,7 @@ private:
 //宏定义
 //普通业务日志
 #define LOG_INFO    Logger(__FILE__, __LINE__, INFO, false).stream()
+#define LOG_WARN    Logger(__FILE__, __LINE__, WARN, false).stream()
 #define LOG_ERROR   Logger(__FILE__, __LINE__, ERROR, false).stream()
 #define LOG_FATAL   Logger(__FILE__, __LINE__, FATAL, false).stream()
 #define LOG_DEBUG   Logger(__FILE__, __LINE__, DEBUG, false).stream()

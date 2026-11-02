@@ -3,16 +3,14 @@
 #include "Logger.h"
 #include "Channel.h"
 #include "Timestamp.h"
+#include "TimerQueue.h"
 #include "CurrentThread.h"
 
-#ifdef __linux__
+#include <chrono>
+#include <utility>
 #include <sys/eventfd.h>
-#else
-#include <fcntl.h>
-#endif
 #include <unistd.h>
 
-#ifdef __linux__
 int EventLoop::createEventfd() {
     int evtfd = ::eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     if (evtfd == -1) {
@@ -20,30 +18,14 @@ int EventLoop::createEventfd() {
     }
     return evtfd;
 }
-#else
-int EventLoop::createWakeupPipe() {
-    int pipefd[2];
-    if (::pipe(pipefd) == -1) {
-        LOG_FATAL << "create wakeup pipe failed!";
-    }
-    // 设置非阻塞
-    int flags = ::fcntl(pipefd[0], F_GETFL, 0);
-    ::fcntl(pipefd[0], F_SETFL, flags | O_NONBLOCK);
-    flags = ::fcntl(pipefd[1], F_GETFL, 0);
-    ::fcntl(pipefd[1], F_SETFL, flags | O_NONBLOCK);
-    wakeupWriteFd_ = pipefd[1];
-    return pipefd[0];  // 返回读端作为 wakeupFd_
-}
-#endif
 
+
+// eventfd 就是一个能被 epoll 监听的、线程安全的 64 位计数器 fd，它可以被 epoll 监听
 EventLoop::EventLoop()
 : poller_(Poller::newDefaultPoller(this)) 
-#ifdef __linux__
 , wakeupFd_(createEventfd())
-#else
-, wakeupFd_(createWakeupPipe())
-#endif
 , wakeupChannel_(new Channel(this, wakeupFd_))
+, timerQueue_(new TimerQueue(this))
 , quit_(false)
 , looping_(false)
 , tid_(CurrentThread::tid())
@@ -63,26 +45,24 @@ EventLoop::EventLoop()
         其签名在编译器视角为：void EventLoop::handleEventfdRead(EventLoop*, Timestamp)，有两个参数
     */
     wakeupChannel_->setReadCallback([this](Timestamp receiveTime){ this->handleWakeupRead(receiveTime); }); 
-    poller_->updateChannel(wakeupChannel_.get());
+    poller_->updateChannel(wakeupChannel_.get()); // get() 返回裸指针，不转移所有权
     wakeupChannel_->enableReading();
 }
 
 //析构函数
 //wakeupChannel不再关注事件发生，并从poller中移除
 EventLoop::~EventLoop() {
+    // 先销毁定时器：TimerQueue 析构时会把自己的 timerfd Channel 从 poller 摘除
+    timerQueue_.reset();
+
     wakeupChannel_->disableAll();
     wakeupChannel_->remove();
     ::close(wakeupFd_);
-#ifdef __linux__
-    // eventfd: wakeupFd_ 即读写端
-#else
-    ::close(wakeupWriteFd_);
-#endif
 }
 
 void EventLoop::handleWakeupRead(Timestamp receiveTime) {
     uint64_t buf = 1;
-    ssize_t num = ::read(wakeupFd_, &buf, sizeof(buf));
+    ssize_t num = ::read(wakeupFd_, &buf, sizeof(buf)); // 将写入的数据读出，其实就是将其中的计数器清空
     if (num != sizeof(buf)) {
         LOG_ERROR << __FUNCTION__ << " read " << num << " bytes instead of 8.";
     }
@@ -129,17 +109,14 @@ bool EventLoop::isInLoopThread() const {
 //通过向wakeupFd_中写入固定数据来实现
 void EventLoop::wakeUp() {
     uint64_t buf = 1;
-#ifdef __linux__
     ssize_t num = ::write(wakeupFd_, &buf, sizeof(buf));
-#else
-    ssize_t num = ::write(wakeupWriteFd_, &buf, sizeof(buf));
-#endif
     if (num != sizeof(buf)) {
         LOG_ERROR << __FUNCTION__ << " write " << num << " bytes instead of 8.";
     }
 }
 
 //执行回调
+// 确保在loop所属的线程上执行回调，如果不在就将回调添加到 pendingFunctors_ 中
 void EventLoop::runInLoop(Functor cb) {
     //调用的线程是绑定的线程
     if (isInLoopThread()) {
@@ -156,10 +133,10 @@ void EventLoop::runInLoop(Functor cb) {
 void EventLoop::queueInLoop(Functor cb) {
     {
         std::unique_lock<std::mutex> lock(mutex_);
-        pendingFunctors_.emplace_back(std::move(cb));
+        pendingFunctors_.emplace_back(std::move(cb)); // 原地构造
     }//lock析构
 
-    //如果不在绑定的线程上，且有需要执行的回调函数，唤醒它
+    //如果不在绑定的线程上，或有需要执行的回调函数，唤醒它
     if (!isInLoopThread() || callingPendingFunctors_) {
         wakeUp();
     }
@@ -167,15 +144,15 @@ void EventLoop::queueInLoop(Functor cb) {
 
 //
 void EventLoop::doPendingFunctors() {
-    callingPendingFunctors_ = true; //这里是为什么？
-    std::vector<Functor> functors;
-    {//为何要新开一个作用域？
-        //加锁 又是为何？答：为了让释放锁
+    callingPendingFunctors_ = true; // 当前线程有需要执行的回调函数
+    std::vector<Functor> functors; // 创建一个当前线程独有的局部变量
+    {//为何要新开一个作用域？答：为了让锁快速释放
+        //加锁 又是为何？答：因为可能存在其他线程写入 pendingFunctors_ ，为防止竞争，需要加锁
         std::unique_lock<std::mutex> lock(mutex_);
-        functors.swap(pendingFunctors_);
+        functors.swap(pendingFunctors_); // 将 pendingFunctors_ 中存储的回调函数加载到本地的局部变量再执行
     }//lock在此处析构，锁可被他人竞争,否则其他线程会在执行cb期间一直被阻塞
 
-    //执行functor 这里难道切换线程了吗？怎么实现的分发任务？
+    //执行functor
     for (auto functor : functors) {
         functor();
     }
@@ -195,4 +172,18 @@ void EventLoop::updateChannel(Channel* channel) {
 //将Channel从epoll的监听集中移除
 void EventLoop::removeChannel(Channel* channel) {
     poller_->removeChannel(channel);
+}
+
+// ==================== 定时器 ====================
+
+TimerId EventLoop::runAfter(int64_t delayMs, TimerCallback cb) {
+    return timerQueue_->addTimer(std::move(cb), std::chrono::milliseconds(delayMs), 0);
+}
+
+TimerId EventLoop::runEvery(int64_t intervalMs, TimerCallback cb) {
+    return timerQueue_->addTimer(std::move(cb), std::chrono::milliseconds(intervalMs), intervalMs);
+}
+
+void EventLoop::cancelTimer(TimerId timerId) {
+    timerQueue_->cancel(timerId);
 }

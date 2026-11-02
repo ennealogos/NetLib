@@ -50,6 +50,17 @@ void TcpConnection::send(const std::string& buf) {
     }
 }
 
+void TcpConnection::send(const void* data, size_t len) {
+    if (state_ == kConnected) {
+        if (loop_->isInLoopThread()) {
+            sendInLoop(data, len);
+        }
+        else {
+            loop_->runInLoop(std::bind(&TcpConnection::sendInLoop, this, data, len));
+        }
+    }
+}
+
 void TcpConnection::send(Buffer* buf) {
     if (state_ == kConnected) {
         std::string data = buf->retrieveAllAsString();
@@ -121,6 +132,15 @@ void TcpConnection::shutdown() {
         setState(kDisconnecting);
         //主动尝试执行回调
         loop_->runInLoop(std::bind(&TcpConnection::shutdownInLoop, this));
+    }
+}
+
+void TcpConnection::forceClose() {
+    if (state_ == kConnected || state_ == kDisconnecting) {
+        setState(kDisconnecting);
+        loop_->queueInLoop([self = shared_from_this()]() {
+            self->handleClose();
+        });
     }
 }
 

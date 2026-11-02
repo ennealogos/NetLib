@@ -10,6 +10,25 @@ Socket::~Socket() {
     ::close(socketfd_);
 }
 
+// sockaddr结构体是专用来传递 sockaddr_in 的
+// 他不关心连接的具体细节，只关心地址所属的协议族
+/*
+_in后缀是互联网络(internet)的缩写,而不是输入(input)的缩写
+struct in_addr {
+    uint32_t s_addr;  // 4字节
+};
+struct sockaddr_in {
+	uint16_t sin_family; // 2字节，协议族，一般都是 AF_INET
+	uint16_t sin_port;   // 2字节，端口号，网络字节序（大端）
+	struct in_addr sin_addr;   // 4字节，IP 地址
+	unsigned char sin_zero[8];  // 8字节，填充字节，用于对齐
+};
+struct sockaddr {
+	uint16_t sa_family; // 2字节，协议族
+	char sa_data[14]; // 14 字节
+};
+这两个结构体都是16字节，这种做法是c语言模拟多态的手法
+*/
 void Socket::bindAddress(const InetAddress& localAddr) {
     if (::bind(socketfd_, (sockaddr*)localAddr.getSockAddr(), sizeof(sockaddr_in))) {
         LOG_FATAL << "bind socketfd: " << socketfd_ << "fialed!";
@@ -23,7 +42,7 @@ void Socket::listen() {
     } 
 }
 
-//接收新连接，新连接的socket文件描述符通过返回值返回，对端的ip地址和端口存储在peerAddr
+//接收新连接，新连接的socket文件描述符通过返回值返回，对端的ip地址和端口存储在peerAddr返回
 int Socket::accept(InetAddress* peerAddr) {
     sockaddr_in addr;
     socklen_t len = sizeof(addr);

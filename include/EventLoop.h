@@ -1,10 +1,12 @@
 # pragma once
 
 #include "noncopyable.h"
+#include "TimerId.h"
 
+#include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
-#include <atomic>
 #include <mutex>
 #include <vector>
 #include <sys/types.h>
@@ -12,7 +14,7 @@
 class Channel;
 class Poller;
 class Timestamp;
-class Poller;
+class TimerQueue;
 
 /*
 one loop per thread
@@ -45,25 +47,29 @@ using Functor = std::function<void()>;
     //每个loop对象都与一个进程绑定
     bool isInLoopThread() const; // 当前线程是否为Loop所在的进程
 
+    // ==================== 定时器 ====================
+    using TimerCallback = std::function<void()>;
+
+    // 延迟 delayMs 毫秒后执行一次
+    TimerId runAfter(int64_t delayMs, TimerCallback cb);
+
+    // 每隔 intervalMs 毫秒执行一次；返回的 TimerId 可用于 cancelTimer
+    TimerId runEvery(int64_t intervalMs, TimerCallback cb);
+
+    // 取消定时器（已触发/已取消时是安全的空操作）
+    void cancelTimer(TimerId timerId);
+
 private:
-#ifdef __linux__
     int createEventfd();
-#else
-    int createWakeupPipe();
-#endif
     void handleWakeupRead(Timestamp);
     void doPendingFunctors();
 
     using ChannelList = std::vector<Channel*>; 
-    ChannelList activeChannels_;
+    ChannelList activeChannels_; // 发生事件的 Channel 列表，存储的是指针
     std::unique_ptr<Poller> poller_;
-    int wakeupFd_;         // 唤醒 fd（Linux: eventfd, macOS: pipe[0]）
-#ifdef __linux__
-    // Linux 上 eventfd 的读写是同一个 fd
-#else
-    int wakeupWriteFd_;    // macOS 上 pipe 的写端，用于 wakeUp() 写入
-#endif
+    int wakeupFd_;         // 唤醒 fd（eventfd）
     std::unique_ptr<Channel> wakeupChannel_;
+    std::unique_ptr<TimerQueue> timerQueue_; // 定时器队列（timerfd）
     std::atomic<bool> quit_;
     std::atomic<bool> looping_;
     const pid_t tid_; //EventLoop绑定的线程id

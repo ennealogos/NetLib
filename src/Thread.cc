@@ -17,6 +17,7 @@ Thread::Thread(ThreadFunc func, const std::string& name)
 
 Thread::~Thread()
 {
+    // 如果析构时发现子线程没有 join() 或 detach() ，系统会调用 std::terminate() 导致进程崩溃
     if (started_ && !joined_)
     {
         thread_->detach();

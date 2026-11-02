@@ -18,6 +18,7 @@ EventLoopThreadPool::~EventLoopThreadPool() {
 void EventLoopThreadPool::start(const ThreadInitCallbcak& cb) {
     started_ = true;
 
+    // 创建目标数量的线程,启动线程，将EventLoopThread对象指针和EventLoop指针加入对应的管理容器
     for (int i = 0; i < numThread_; ++i) {
         char buf[name_.size()+32];
         snprintf(buf, sizeof(buf), "%s%d", name_.c_str(), i); //设定线程名

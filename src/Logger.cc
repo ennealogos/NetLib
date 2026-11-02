@@ -4,6 +4,13 @@
 #include <iostream>
 #include <cstring>
 
+// 全局日志级别，默认输出所有级别
+LOGLEVEL g_logLevel = DEBUG;
+
+void setLogLevel(LOGLEVEL level) {
+    g_logLevel = level;
+}
+
 //辅助函数。去掉路径，只保留文件名
 const char* getBaseName(const char* filepath) {
     const char* basename = strrchr(filepath, '/');
@@ -54,6 +61,11 @@ Logger::Logger(const char* filepath, int line, LOGLEVEL level, bool isSysErr)
 Logger::~Logger() {
     //追加文件和行号
     impl_.stream_ << " -- " << impl_.basename_ << ':' << impl_.line_id_ << '\n';
+
+    //级别过滤：低于全局级别的日志直接丢弃
+    if (impl_.level_ < g_logLevel) {
+        return;
+    }
 
     //输出到stdout
     const std::string buf(impl_.stream_.str());

@@ -20,6 +20,15 @@ private:
     // 将 poll 返回的事件转换为 Channel 事件标志
     static int fromPollRevents(short revents);
 
+    /*
+    struct pollfd
+    {
+        int fd; // File descriptor to poll.  
+        short int events;   // Types of events poller cares about.  
+        short int revents;  // Types of events that actually occurred.  
+    };
+    */
+
     using PollFdList = std::vector<struct pollfd>;
     PollFdList pollfds_;
 };
